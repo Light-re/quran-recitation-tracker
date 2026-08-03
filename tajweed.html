@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tajwīd key — Miḥrāb</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* Miḥrāb — same design system as the practice room (index.html) */
+:root{
+  --ground:#EFE7D6; --wall:#E6DBC3; --wall-2:#DACDB1;
+  --kashi:#1C3462; --on-kashi:#F3EBDC;
+  --ink:#231A0F; --soft:#564B36; --faint:#7B6F57;
+  --rule:rgba(35,26,15,.17); --rule-2:rgba(35,26,15,.34);
+  --gold:#A97A16; --turq:#1B7573; --brick:#9A3F27;
+  --tj-silent:#a5a5a5; --tj-ghunna:#09b000; --tj-qalqala:#2fadff;
+  --tj-madd2:#ce9e00; --tj-madd246:#ff7b00; --tj-madd45:#f40000; --tj-madd6:#b50000;
+  --girih-light:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cg fill='none' stroke='%23F3EBDC' stroke-opacity='.13'%3E%3Cpath d='M4 32 32 4 60 32 32 60Z'/%3E%3Cpath d='M12.2 12.2h39.6v39.6h-39.6Z'/%3E%3Cpath d='M-28 0 0-28 28 0 0 28Z'/%3E%3Cpath d='M-19.8-19.8h39.6v39.6h-39.6Z'/%3E%3C/g%3E%3C/svg%3E");
+  --muq:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='40'%3E%3Cg fill='none' stroke='%23A97A16' stroke-opacity='.6'%3E%3Cpath d='M0 40V27Q0 21 14 17Q28 21 28 27V40'/%3E%3Cpath d='M28 40V27Q28 21 42 17Q56 21 56 27V40'/%3E%3Cpath d='M-14 18V8Q-14 3 0 0Q14 3 14 8V18'/%3E%3Cpath d='M14 18V8Q14 3 28 0Q42 3 42 8V18'/%3E%3Cpath d='M42 18V8Q42 3 56 0Q70 3 70 8V18'/%3E%3C/g%3E%3C/svg%3E");
+}
+body[data-theme="lamp"]{
+  --ground:#111A22; --wall:#18242F; --wall-2:#1F2D38;
+  --kashi:#0A121B; --on-kashi:#F0E2C6;
+  --ink:#F0E4CB; --soft:#BCAE8F; --faint:#8E8268;
+  --rule:rgba(240,228,203,.17); --rule-2:rgba(240,228,203,.32);
+  --gold:#D8A63E; --turq:#4CADA7; --brick:#C8674C;
+  --tj-silent:#999999; --tj-ghunna:#26b55d; --tj-qalqala:#00deff;
+  --tj-madd2:#ffc1e0; --tj-madd246:#ff8e3b; --tj-madd45:#ff5e8e; --tj-madd6:#e30000;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  background:var(--ground);color:var(--ink);
+  font-family:'Alegreya Sans',system-ui,sans-serif;font-size:16px;line-height:1.7;
+}
+::selection{background:color-mix(in oklab,var(--gold) 32%,transparent)}
+::-webkit-scrollbar{width:11px;height:11px}
+::-webkit-scrollbar-thumb{background:var(--rule-2)}
+::-webkit-scrollbar-track{background:transparent}
+
+header{
+  position:sticky;top:0;z-index:10;background:var(--kashi);color:var(--on-kashi);
+  padding:0 26px;height:68px;display:flex;align-items:center;gap:16px;flex-wrap:nowrap;
+}
+header::before{content:'';position:absolute;inset:0;background-image:var(--girih-light);background-size:64px 64px;pointer-events:none}
+header::after{content:'';position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--gold);opacity:.6}
+header .ornament{position:relative;color:var(--gold);font-size:20px;line-height:1}
+header h1{position:relative;font-family:'EB Garamond',serif;font-size:21px;font-weight:600;letter-spacing:.02em;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header h1 em{font-style:italic;font-weight:400;opacity:.62}
+header .ar-title{position:relative;font-family:'Amiri',serif;font-size:25px;line-height:1}
+a.quiet, header button, header select{
+  position:relative;background:transparent;color:inherit;border:1px solid rgba(255,255,255,.28);
+  border-radius:0;padding:0 15px;min-height:40px;font-size:14.5px;cursor:pointer;
+  font-family:'Alegreya Sans',system-ui,sans-serif;text-decoration:none;
+  display:inline-flex;align-items:center;white-space:nowrap;transition:background .15s,border-color .15s;
+}
+a.quiet:hover, header button:hover, header select:hover{background:rgba(255,255,255,.08);border-color:var(--gold)}
+header select option{color:#231A0F;background:#fff}
+.muqarnas{
+  height:26px;background:var(--wall);background-image:var(--muq);background-size:56px 40px;
+  background-position:0 -14px;background-repeat:repeat-x;border-bottom:1px solid var(--rule);
+}
+
+main{
+  max-width:1400px;margin:0 auto;padding:44px 32px 110px;
+  display:grid;grid-template-columns:minmax(0,1fr);gap:0 60px;
+}
+#toc{display:none}
+.page-body{min-width:0}
+@media (min-width:1100px){
+  main{grid-template-columns:215px minmax(0,1fr)}
+  #toc{
+    display:block;position:sticky;top:110px;align-self:start;
+    max-height:calc(100vh - 150px);overflow-y:auto;padding-right:10px;scrollbar-width:thin;
+  }
+  #toc .toc-part{
+    font-size:10.5px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;
+    color:var(--gold);margin:22px 0 6px;display:block;text-decoration:none;
+  }
+  #toc .toc-part:first-child{margin-top:4px}
+  #toc a.toc-item{
+    display:block;color:var(--soft);text-decoration:none;font-size:13.5px;padding:3px 0 3px 10px;
+    border-inline-start:2px solid transparent;transition:color .15s,border-color .15s;
+  }
+  #toc a.toc-item:hover{color:var(--ink)}
+  #toc a.toc-item.active{color:var(--gold);border-inline-start-color:var(--gold)}
+}
+
+.intro{color:var(--soft);font-family:'EB Garamond',serif;font-size:20px;font-style:italic;max-width:44rem}
+.keys{margin-top:14px;font-style:normal;font-size:12.5px;color:var(--faint)}
+.keys kbd{
+  border:1px solid var(--rule-2);border-bottom-width:2px;padding:1px 7px;
+  font-family:inherit;font-size:11.5px;color:var(--ink);
+}
+
+section{margin-top:58px}
+.kicker{
+  font-size:11px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;
+  color:var(--gold);margin-bottom:6px;
+}
+h2{font-family:'EB Garamond',serif;font-size:30px;font-weight:600;line-height:1.25;margin-bottom:10px}
+.section-note{color:var(--soft);font-family:'EB Garamond',serif;font-size:18px;margin-bottom:8px;max-width:44rem}
+h3.group{
+  font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;
+  color:var(--faint);margin:40px 0 4px;
+}
+
+.entry{
+  border-top:1px solid var(--rule);padding:22px 0 26px;
+  display:grid;grid-template-columns:46px minmax(0,1fr);column-gap:16px;scroll-margin-top:110px;
+}
+.entry:last-child{border-bottom:1px solid var(--rule)}
+.entry .example{grid-column:1 / -1}
+@media (min-width:1100px){
+  .entry{grid-template-columns:46px minmax(0,30rem) minmax(0,1fr);column-gap:28px}
+  .entry .example{grid-column:3;grid-row:1;margin-top:0;align-self:start}
+}
+.marker{padding-top:3px;text-align:center}
+.marker .dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-top:6px}
+.marker .glyph{font-family:'Amiri Quran','Amiri',serif;font-size:32px;line-height:1.1;color:var(--gold)}
+.entry-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:5px}
+.rule-name{font-family:'EB Garamond',serif;font-size:21px;font-weight:600}
+.rule-ar{font-family:'Amiri',serif;font-size:19px;color:var(--gold)}
+.rule-desc{font-family:'EB Garamond',serif;font-size:18px;line-height:1.62;color:var(--ink)}
+.rule-desc b{font-weight:600}
+
+.why{
+  margin-top:10px;padding:9px 13px;background:var(--wall);
+  box-shadow:inset 2px 0 0 var(--gold);
+  font-family:'EB Garamond',serif;font-size:17px;line-height:1.55;color:var(--soft);
+}
+.why-lab{
+  display:inline-block;margin-inline-end:9px;padding-inline-end:2px;
+  font-family:'Alegreya Sans',system-ui,sans-serif;
+  font-size:10px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);
+}
+.why b{color:var(--ink);font-weight:600}
+dfn{font-style:inherit;cursor:help;position:relative;border-bottom:1px dotted var(--gold)}
+dfn::after{
+  content:attr(data-tip);position:absolute;bottom:calc(100% + 7px);left:50%;
+  transform:translate(-50%,4px);width:max-content;max-width:290px;
+  background:var(--kashi);border:1px solid var(--gold);color:var(--on-kashi);
+  font-size:13px;line-height:1.55;font-style:normal;
+  font-family:'Alegreya Sans',system-ui,sans-serif;padding:9px 12px;text-align:left;
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .15s ease,transform .15s ease;z-index:30;box-shadow:0 12px 30px rgba(0,0,0,.28);
+}
+dfn:hover::after{opacity:1;visibility:visible;transform:translate(-50%,0)}
+
+.example{margin-top:15px;border-inline-start:2px solid var(--gold);padding:4px 0 2px 18px}
+.example .arabic{
+  direction:rtl;text-align:right;font-family:'Amiri Quran',serif;
+  font-size:30px;line-height:2.2;color:var(--ink);
+}
+.example .meta{display:flex;align-items:center;gap:12px;margin-top:8px;flex-wrap:wrap}
+.example .ref{
+  font-size:10.5px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--gold);white-space:nowrap;
+}
+.example .tr{color:var(--soft);font-family:'EB Garamond',serif;font-size:17px;font-style:italic;flex:1;min-width:200px}
+.play,.restart{
+  width:32px;height:32px;border-radius:50%;padding:0;flex-shrink:0;
+  border:1px solid var(--gold);color:var(--gold);background:transparent;
+  font-size:12px;line-height:1;cursor:pointer;transition:background .15s,color .15s;
+}
+.restart{width:28px;height:28px;font-size:13px;border-color:var(--rule-2);color:var(--faint)}
+.play:hover{background:var(--gold);color:var(--ground)}
+.restart:hover{border-color:var(--gold);color:var(--gold)}
+
+.rule-hit,.sign-hit{
+  background:color-mix(in oklab,var(--gold) 18%,transparent);
+  box-shadow:0 2px 0 var(--gold);padding:0 4px;
+}
+
+/* Tajwīd pigments — quran.com's palette, verbatim from their frontend
+   (TajweedBar.module.scss): silent/idghām grey, ghunna+ikhfāʾ green, the four
+   madd grades, qalqala blue. */
+.arabic tajweed.ghunnah,.arabic tajweed.ikhafa,.arabic tajweed.ikhafa_shafawi,
+.arabic tajweed.idgham_ghunnah,.arabic tajweed.idgham_shafawi,
+.arabic tajweed.iqlab{color:var(--tj-ghunna)}
+.arabic tajweed.qalaqah{color:var(--tj-qalqala)}
+.arabic tajweed.madda_normal{color:var(--tj-madd2)}
+.arabic tajweed.madda_permissible{color:var(--tj-madd246)}
+.arabic tajweed.madda_obligatory{color:var(--tj-madd45)}
+.arabic tajweed.madda_necessary{color:var(--tj-madd6)}
+.arabic tajweed.ham_wasl,.arabic tajweed.slnt,.arabic tajweed.laam_shamsiyah,
+.arabic tajweed.idgham_wo_ghunnah,.arabic tajweed.idgham_mutajanisayn,
+.arabic tajweed.idgham_mutaqaribayn{color:var(--tj-silent)}
+
+@media (max-width:560px){
+  .entry{grid-template-columns:34px minmax(0,1fr);column-gap:10px}
+  .example .arabic{font-size:25px}
+  main{padding-top:30px}
+  header{padding:0 16px;gap:10px}
+  header h1{font-size:17px}
+}
+</style>
+</head>
+<body data-theme="day">
+
+<header>
+  <span class="ornament">۞</span>
+  <span class="ar-title">ٱلتَّجْوِيد</span>
+  <h1>The Tajwīd key <em>— colours, stops &amp; endings</em></h1>
+  <select id="qari-select" title="Reciter for the examples"></select>
+  <button id="theme-btn">Lamplight</button>
+  <a class="quiet" href="index.html">← The room</a>
+</header>
+<div class="muqarnas"></div>
+
+<main>
+  <nav id="toc"></nav>
+  <div class="page-body">
+  <p class="intro">
+    Every example on this page is a real ayah, recited by the qari of your
+    choice. Words with a <dfn data-tip="Like this. Hover any dotted term for a short definition.">dotted underline</dfn>
+    explain themselves when you rest your mouse on them; the gold marks in
+    each ayah show exactly where the rule happens.
+  </p>
+  <p class="keys">
+    <kbd>▶</kbd> play &nbsp; <kbd>↺</kbd> from the start &nbsp;
+    <kbd>space</kbd> pause &nbsp; <kbd>←</kbd><kbd>→</kbd> ±3 s &nbsp;
+    <kbd>esc</kbd> stop
+  </p>
+
+  <section>
+    <div class="kicker">Part One</div>
+    <h2>The colour of every letter</h2>
+    <p class="section-note">
+      The app colours letters by the rule that applies to them — the same
+      scheme as quran.com. A <dfn data-tip="One harakah — the basic beat of recitation, about one relaxed finger-snap. A short vowel takes one count; a natural long vowel takes two.">count</dfn>
+      is the heartbeat all of these rules are measured in. And every rule's
+      Arabic name is a plain description of what your mouth does — learn the
+      name and you have the rule.
+    </p>
+    <div id="rules"></div>
+  </section>
+
+  <section>
+    <div class="kicker">Part Two</div>
+    <h2>The stop signs — علامات الوقف</h2>
+    <p class="section-note">
+      Small marks floating above the line tell you whether to stop or carry on.
+      Nearly every one is the <b>first letter of the Arabic word for its ruling</b>,
+      so the sign spells out its own instruction — learn the word and you have the
+      sign. The highlighted mark in each āyah is the one being explained.
+    </p>
+    <div id="waqf"></div>
+  </section>
+
+  <section>
+    <div class="kicker">Part Three</div>
+    <h2>Word endings — and what stopping does to them</h2>
+    <p class="section-note">
+      The tiny ending vowels
+      (<dfn data-tip="The doubled vowel marks ‑ً ‑ٌ ‑ٍ on a word's last letter, pronounced ‑an / ‑un / ‑in. An “n” sound with no ن written — grammar, not spelling.">tanween</dfn>:
+      <b>‑un ٌ</b> / <b>‑in ٍ</b> / <b>‑an ً</b>) are pronounced only when you
+      read on through the word. Whenever you <i>stop</i> on a word — at a stop
+      sign or the end of an ayah — the ending changes. In each example below
+      the reciter stops, so you can hear it.
+    </p>
+    <div id="endings"></div>
+  </section>
+  </div>
+</main>
+
+<script src="data/index.js"></script>
+<script src="tajweed-guide.js"></script>
+</body>
+</html>
