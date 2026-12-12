@@ -83,7 +83,7 @@ export const iall = store => tx(store, 'readonly', o => o.getAll());
 export const CITIES = [['St. Gallen',47.424,9.377],['Zürich',47.377,8.541],['Winterthur',47.5,8.724],['Bern',46.948,7.447],['Basel',47.559,7.588],['Luzern',47.05,8.309],['Genève',46.204,6.143],['Lausanne',46.52,6.633],['Konstanz',47.66,9.175],['München',48.137,11.575],['Makkah',21.389,39.858],['Madinah',24.468,39.614],['Tokyo',35.676,139.65],['Osaka',34.694,135.502],['London',51.507,-0.128],['Istanbul',41.008,28.978]];
 export const DEF = {
   set: { lang: 'en', tr: 1, goal: 20, newPer: 3, size: 1, target: 0, reps: 10, loc: CITIES[0], sky: 'auto',
-    rid: 'dosari', eng: 'speech', model: 'base', level: 'normal', vis: 'hidden', rec: 1, tj: 1, rate: 1, repV: 1, keep: 40, wbw: 1 },
+    rid: 'dosari', eng: 'speech', model: 'base', level: 'normal', vis: 'hidden', rec: 1, tj: 1, rate: 1, repV: 1, keep: 40, wbw: 1, dev: 'auto' },
   v: {}, log: {}, notes: {}, alias: {}, hist: [], wm: {}
 };
 export let S = JSON.parse(JSON.stringify(DEF));

@@ -3,7 +3,7 @@
 import { $, esc, AR, S, META, txt, txtNow, sname, plural, clock, rnd, shuffle, DIA, normAr, verseText, toast, touch, iget, iput, idel, iall,
   rec, colOf, catOf, CATNAME, gradeVerse, preview, rate, ensure, logAdd, chunks, plan, streak, totals, mark, sim, skyHead, fillTajweed, TODAY } from './core.js';
 import { Player, timings, playOnce, stopOnce, wordAudioUrl, reciter, RECITERS } from './audio.js';
-import { mic, releaseMic, Clock, Recorder, levelMeter, SpeechEngine, ModelEngine, loadModel, modelLoaded, MODELS } from './engines.js';
+import { mic, releaseMic, Clock, Recorder, levelMeter, SpeechEngine, ModelEngine, loadModel, modelLoaded, MODELS, speed } from './engines.js';
 import { Tracker, normWord } from './tracker.js';
 import { wordsHTML, ayahBtn, translations, openSheet, closeSheet, ICON, tjHTML } from './ui.js';
 
@@ -79,12 +79,13 @@ export async function startLive(rng, o = {}) {
   paintStatus();
 }
 function liveHead(L) {
-  return `<div class="acts" style="margin:0 0 12px;justify-content:space-between"><button class="link" data-act="lstop">← Stop</button><span class="sm" style="color:var(--smut)">${esc(engineName(L.eng))} · ${esc(L.level)}${R.queue.length > 1 ? ` · portion ${R.qi + 1} of ${R.queue.length}` : ''}</span></div>
+  return `<div class="acts" style="margin:0 0 12px;justify-content:space-between"><button class="link" data-act="lstop">← Stop</button><span class="sm" style="color:var(--smut)">${esc(engineName(L.eng))}${L.eng === 'quran' ? esc(speedTxt()) : ''} · ${esc(L.level)}${R.queue.length > 1 ? ` · portion ${R.qi + 1} of ${R.queue.length}` : ''}</span></div>
   <h1 class="statement st2">${esc(sname(L.s))} <span class="kufi" style="font-size:.6em;color:var(--smut)">${esc(META[L.s - 1].ar)}</span></h1>
   <p class="sub">Verses ${L.a}–${L.b} · ${L.vis === 'hidden' ? 'text hidden until you recite it' : L.vis === 'first' ? 'only first words shown' : 'reading along'}</p>
   <div class="facts" id="lstat"></div>`;
 }
 const engineName = e => e === 'quran' ? 'Quran model' : 'Chrome recognition';
+const speedTxt = () => speed.n ? ` · ${(speed.ms / 1000).toFixed(1)} s per phrase` : '';
 function renderLive() {
   const L = R.live; skyHead(liveHead(L));
   let h = `<div class="live ${L.vis === 'hidden' ? 'hidemode' : L.vis === 'first' ? 'firstmode' : ''}" id="livebox">`;
@@ -485,12 +486,12 @@ export async function renderRecite() {
   R.mode = 'home';
   const r = defRange(), m = META[r.s - 1], st = S.set;
   skyHead(`<h1 class="statement st2">Recite</h1><p class="sub">The app follows you word by word, like a teacher. Mistakes are flagged gently: a word only counts as missed once you have clearly moved past it.</p>`, { land: 1, lh: 80 });
-  const modelState = modelLoaded(st.model) ? 'ready' : 'downloads about 100 MB once';
+  const modelState = modelLoaded(st.model) ? 'ready' : 'downloads about 100 to 160 MB once';
   let h = `<div class="sec" style="padding-top:24px"><p class="sentence">Recite <select id="ps" aria-label="Surah">${META.map(x => `<option value="${x.n}"${x.n === r.s ? ' selected' : ''}>${esc(x.tr)}</option>`).join('')}</select> from <input type="number" id="pa" min="1" max="${m.v}" value="${r.a}" aria-label="From verse"> to <input type="number" id="pb" min="1" max="${m.v}" value="${r.b}" aria-label="To verse">.</p>
   <div class="quick"><button class="link" data-act="pq" data-k="due">Most urgent due</button><button class="link" data-act="pq" data-k="weak">Weakest spot</button><button class="link" data-act="pq" data-k="all">Whole surah</button><button class="link" data-act="pq" data-k="known">My known verses</button></div>
   <div class="opts">
    <div><span class="lab">Text while reciting</span><div class="seg">${[['hidden', 'Hidden'], ['first', 'First words'], ['full', 'Visible']].map(([k, l]) => `<button data-act="sset" data-k="vis" data-v="${k}" aria-pressed="${st.vis === k}">${l}</button>`).join('')}</div></div>
-   <div><span class="lab">Listening engine</span><div class="seg"><button data-act="sset" data-k="eng" data-v="speech" aria-pressed="${st.eng === 'speech'}">Chrome</button><button data-act="sset" data-k="eng" data-v="quran" aria-pressed="${st.eng === 'quran'}">Quran model</button></div><span class="xs muted">${st.eng === 'quran' ? 'Tarteel model, runs on this device, ' + modelState : 'Instant, needs internet, general Arabic'}</span></div>
+   <div><span class="lab">Listening engine</span><div class="seg"><button data-act="sset" data-k="eng" data-v="speech" aria-pressed="${st.eng === 'speech'}">Chrome</button><button data-act="sset" data-k="eng" data-v="quran" aria-pressed="${st.eng === 'quran'}">Quran model</button></div><span class="xs muted">${st.eng === 'quran' ? 'Tarteel\'s Quran model on this device. Words appear each time you pause. ' + modelState[0].toUpperCase() + modelState.slice(1) + '.' : 'Instant, needs internet, general Arabic'}</span></div>
    <div><span class="lab">How strict</span><div class="seg">${[['lenient', 'Lenient'], ['normal', 'Normal'], ['strict', 'Strict']].map(([k, l]) => `<button data-act="sset" data-k="level" data-v="${k}" aria-pressed="${st.level === k}">${l}</button>`).join('')}</div><span class="xs muted">${st.level === 'lenient' ? 'Forgives similar letters and small words' : st.level === 'strict' ? 'Every letter counts, also spelling-level slips' : 'Wrong words, skips, swapped pronouns and prefixes'}</span></div>
    <div><span class="lab">Record my voice</span><div class="seg"><button data-act="sset" data-k="rec" data-v="1" aria-pressed="${!!st.rec}">On</button><button data-act="sset" data-k="rec" data-v="0" aria-pressed="${!st.rec}">Off</button></div><span class="xs muted">Kept on this device only</span></div>
   </div>

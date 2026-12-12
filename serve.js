@@ -27,6 +27,9 @@ http.createServer((req, res) => {
       'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream',
       // always serve what's on disk — no stale page after an edit
       'Cache-Control': 'no-store, must-revalidate',
+      // cross-origin isolation: lets the speech model use several CPU threads
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Embedder-Policy': 'credentialless',
     });
     res.end(data);
   });

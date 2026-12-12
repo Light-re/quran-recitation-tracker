@@ -4,7 +4,7 @@ import { $, esc, AR, S, META, loadMeta, loadState, txt, txtNow, sim, sname, plur
   chunks, plan, totals, target, nextNew, surahStats, meter, surahKind, computeSky, SKY, hm, leftTxt, juzData, skyHead, prayerBar, JUZSTART, fillTajweed, verseText } from './core.js';
 import { Player, RECITERS, reciter, timings, playOnce, wordAudioUrl } from './audio.js';
 import { R, initRecite, renderRecite, handle as reciteHandle, startLive, startShadow, startQueue, startDrill, commitResult, stopAll } from './recite.js';
-import { loadModel, modelLoaded, MODELS, pickDevice } from './engines.js';
+import { loadModel, modelLoaded, MODELS, hasGPU, setDevicePref, speed } from './engines.js';
 import { wordsHTML, ayahBtn, translations, openSheet, closeSheet, sheetOpen, ICON, TJ, tjHTML } from './ui.js';
 
 /* ---------- routing ---------- */
@@ -214,11 +214,13 @@ let RESET = 0;
 async function rMore() {
   const st = S.set, notes = Object.entries(S.notes).filter(([, n]) => n.n || n.f || (n.m && n.m.length)), loc = st.loc || CITIES[0];
   skyHead(`<h1 class="statement st2">Notes &amp;<br><em>settings</em></h1><p class="sub">Everything stays on this device. The sky follows the prayer times in ${esc(loc[0])}.</p>`, {});
-  const dv = await pickDevice().catch(() => ({ device: 'wasm' }));
+  const gpu = await hasGPU().catch(() => false), dvc = st.dev === 'cpu' || !gpu ? 'cpu' : 'gpu', mm = MODELS[st.model] || MODELS.base;
   let est = null; try { est = await navigator.storage.estimate(); } catch (e) {}
   $('#v-more').innerHTML = `<div class="cols"><div class="sec"><div class="sech"><h2>Notes and bookmarks</h2><span>${notes.length}</span></div><div class="rows">${notes.length ? notes.map(([k, n]) => { const [s, v] = k.split(':').map(Number); return `<button class="item" data-act="jump" data-s="${s}" data-v="${v}" style="grid-template-columns:minmax(0,1fr)"><div class="t" style="font-size:16px"><span>${esc(sname(s))} ${esc(k)}</span><span class="muted xs" style="font-weight:500">${[n.f ? 'bookmarked' : '', n.m && n.m.length ? 'linked ' + n.m.join(', ') : ''].filter(Boolean).map(esc).join(' · ')}</span></div>${n.n ? `<div class="m" style="color:var(--ink)">${esc(n.n)}</div>` : ''}</button>`; }).join('') : '<p class="empty">Tap a verse number in the Mushaf to write a note, bookmark it or link a look-alike verse.</p>'}</div>
   <div class="sech" style="margin-top:30px"><h2>Recitation</h2></div><div class="rows">
-  <div class="item" style="grid-template-columns:minmax(0,1fr)"><span class="muted sm">Quran model</span><div class="seg">${Object.entries(MODELS).map(([k, m]) => `<button data-act="sset" data-k="model" data-v="${k}" aria-pressed="${st.model === k}">${k === 'base' ? 'Accurate' : 'Lite'}</button>`).join('')}</div><span class="muted xs">${esc(MODELS[st.model].name)}. Runs on this ${dv.device === 'webgpu' ? 'computer\'s graphics chip' : 'device\'s processor'}. ${modelLoaded(st.model) ? 'Loaded.' : 'Downloads once (about 100 to 200 MB), then works offline.'}</span><div class="acts" style="margin-top:6px">${modelLoaded(st.model) ? '' : '<button class="btn sm" data-act="mdl">Download now</button>'}<span class="muted xs" id="mdlp"></span></div></div>
+  <div class="item" style="grid-template-columns:minmax(0,1fr)"><span class="muted sm">Quran model</span><div class="seg">${Object.entries(MODELS).map(([k, m]) => `<button data-act="sset" data-k="model" data-v="${k}" aria-pressed="${st.model === k}">${k === 'base' ? 'Accurate' : 'Lite'}</button>`).join('')}</div><span class="muted xs">${esc(mm.name)}. ${modelLoaded(st.model) ? 'Loaded' + (speed.n ? `, about ${(speed.ms / 1000).toFixed(1)} s per phrase` : '') + '.' : `Downloads once (about ${mm.mb[dvc]} MB), then works offline.`}</span>
+  ${gpu ? `<span class="muted sm" style="margin-top:10px">Run it on</span><div class="seg"><button data-act="sset" data-k="dev" data-v="auto" aria-pressed="${st.dev !== 'cpu'}">Graphics chip</button><button data-act="sset" data-k="dev" data-v="cpu" aria-pressed="${st.dev === 'cpu'}">Processor</button></div><span class="muted xs">If phrases come in slowly, try the other one. ${crossOriginIsolated ? 'The processor uses ' + Math.min(4, Math.floor((navigator.hardwareConcurrency || 2) / 2)) + ' threads.' : ''}</span>` : ''}
+  <div class="acts" style="margin-top:6px">${modelLoaded(st.model) ? '' : '<button class="btn sm" data-act="mdl">Download now</button>'}<span class="muted xs" id="mdlp"></span></div></div>
   <div class="item" style="grid-template-columns:minmax(0,1fr)"><label class="f" for="keep">Recordings to keep<input type="number" id="keep" min="5" max="500" value="${st.keep || 40}"></label><span class="muted xs">${est ? `Using ${Math.round(est.usage / 1e6)} MB of browser storage, including the model.` : ''}</span><div class="acts" style="margin-top:4px"><button class="link" data-act="delrecs" style="color:var(--revive)">Delete all recordings</button></div></div></div>
   </div>
   <div class="sec"><div class="sech"><h2>Reading and listening</h2></div><div class="rows">
@@ -297,7 +299,7 @@ document.addEventListener('click', async e => {
     case 'mstop': Player.stop(); break;
     case 'mrep': { const seq = [1, 3, 5, 10], n = seq[(seq.indexOf(S.set.repV || 1) + 1) % seq.length]; S.set.repV = n; touch(); if (Player.job) { Player.job.repV = n; Player.job.vLeft = n; } renderMini(); toast(n === 1 ? 'Each verse once' : `Each verse ${n} times`); break; }
     case 'mrate': { const seq = [.75, .9, 1, 1.15, 1.3], n = seq[(seq.indexOf(+S.set.rate || 1) + 1) % seq.length]; S.set.rate = n; touch(); Player.setRate(n); renderMini(); break; }
-    case 'sset': { const k = b.dataset.k; S.set[k] = ['tr', 'tj', 'rec'].includes(k) ? +b.dataset.v : b.dataset.v; touch(); render(); break; }
+    case 'sset': { const k = b.dataset.k; S.set[k] = ['tr', 'tj', 'rec'].includes(k) ? +b.dataset.v : b.dataset.v; if (k === 'dev') setDevicePref(S.set.dev); touch(); render(); break; }
     case 'mdl': { const p = $('#mdlp'); b.disabled = true; try { await loadModel(S.set.model, x => { if (p) p.textContent = x.total ? `${Math.round(x.loaded / x.total * 100)}% of ${Math.round(x.total / 1e6)} MB` : 'Starting…'; }); toast('The Quran model is ready'); } catch (err) { toast('Download failed: ' + err.message); } render(); break; }
     case 'delrecs': { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete every recording'; break; } const xs = await iall('sess').catch(() => []); for (const x of xs) { await idel('recs', x.id).catch(() => {}); await idel('sess', x.id).catch(() => {}); } toast('Recordings deleted'); render(); break; }
     case 'export': { const data = JSON.stringify({ app: 'hifdh-tracker', v: 2, at: new Date().toISOString(), data: serialize() }); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = 'hifdh-backup-' + dateOf(TODAY()).toLocaleDateString('en-CA') + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); break; }
@@ -342,8 +344,18 @@ setInterval(() => { if (!META.length) return; const ph = SKY.phase, cur = SKY.cu
 /* ---------- boot ---------- */
 (async () => {
   try { await loadMeta(); } catch (e) { $('#v-today').innerHTML = '<p class="empty">Could not load the Quran data. Please reload.</p>'; return; }
-  loadState(); applySize();
+  loadState(); applySize(); setDevicePref(S.set.dev);
   go(location.hash.slice(1) || 'today');
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  /* the service worker adds the cross-origin isolation headers; the first
+   * visit reloads once so the page runs under them */
+  if ('serviceWorker' in navigator && isSecureContext) {
+    navigator.serviceWorker.register('sw.js').then(() => {
+      if (crossOriginIsolated) return;
+      let once = 0; try { once = sessionStorage.getItem('hifdh-coi'); } catch (e) {}
+      if (once) return;
+      const again = () => { if (R.live || R.mode === 'shadow') return; try { sessionStorage.setItem('hifdh-coi', '1'); } catch (e) {} location.reload(); };
+      if (navigator.serviceWorker.controller) again(); else navigator.serviceWorker.addEventListener('controllerchange', again, { once: true });
+    }).catch(() => {});
+  }
 })();
 window.__hifdh = { S: () => S, R, Player };
