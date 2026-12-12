@@ -68,5 +68,5 @@ export function translations(vr) {
 
 let onClose = null;
 export function openSheet(h, close) { $('#sheetbox').innerHTML = h; $('#sheet').classList.add('on'); document.body.style.overflow = 'hidden'; onClose = close || null; }
-export function closeSheet(silent) { if (!$('#sheet').classList.contains('on')) return; $('#sheet').classList.remove('on'); document.body.style.overflow = ''; const f = onClose; onClose = null; if (!silent && f) f(); }
+export function closeSheet(silent) { if (!$('#sheet').classList.contains('on')) return; $('#sheet').classList.remove('on'); document.dispatchEvent(new Event('sheetclose')); document.body.style.overflow = ''; const f = onClose; onClose = null; if (!silent && f) f(); }
 export const sheetOpen = () => $('#sheet').classList.contains('on');

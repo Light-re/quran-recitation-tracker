@@ -5,6 +5,7 @@ import { $, esc, AR, S, META, loadMeta, loadState, txt, txtNow, sim, sname, plur
 import { Player, RECITERS, reciter, timings, playOnce, wordAudioUrl } from './audio.js';
 import { R, initRecite, renderRecite, handle as reciteHandle, startLive, startShadow, startQueue, startDrill, commitResult, stopAll } from './recite.js';
 import { loadModel, modelLoaded, MODELS, hasGPU, setDevicePref, speed } from './engines.js';
+import { pickSurah } from './picker.js';
 import { wordsHTML, ayahBtn, translations, openSheet, closeSheet, sheetOpen, ICON, TJ, tjHTML } from './ui.js';
 
 /* ---------- routing ---------- */
@@ -233,7 +234,7 @@ async function rMore() {
   <div class="item" style="grid-template-columns:minmax(0,1fr)"><span class="muted sm">Sky colour</span><div class="seg">${[['auto', 'Time of day'], ['dawn', 'Dawn'], ['noon', 'Day'], ['sunset', 'Sunset'], ['night', 'Night']].map(([k, l]) => `<button data-act="sset" data-k="sky" data-v="${k}" aria-pressed="${(st.sky || 'auto') === k}">${l}</button>`).join('')}</div></div></div>
   <div class="sech" style="margin-top:30px"><h2>Plan</h2></div><div class="rows">
   <div class="item" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><label class="f" for="goal">Daily revision, minutes<input type="number" id="goal" min="5" max="240" step="5" value="${st.goal}"></label><label class="f" for="newper">New verses per lesson<input type="number" id="newper" min="1" max="30" value="${st.newPer}"></label></div>
-  <div class="item" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><label class="f" for="reps">Repetitions when learning<input type="number" id="reps" min="3" max="40" value="${st.reps || 10}"></label><label class="f" for="tgt">Surah I am memorizing<select id="tgt"><option value="0">Choose for me</option>${META.map(m => `<option value="${m.n}"${st.target === m.n ? ' selected' : ''}>${m.n}. ${esc(m.tr)}</option>`).join('')}</select></label></div></div>
+  <div class="item" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><label class="f" for="reps">Repetitions when learning<input type="number" id="reps" min="3" max="40" value="${st.reps || 10}"></label><div class="f"><span>Surah I am memorizing</span><button class="tgtbtn" data-act="tgtpick">${st.target ? esc(META[st.target - 1].n + '. ' + META[st.target - 1].tr) : 'Let the app choose'}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>${st.target ? '<button class="link xs" data-act="tgtauto" style="margin-top:6px">Let the app choose</button>' : ''}</div></div></div>
   <div class="sech" style="margin-top:30px"><h2>Backup</h2></div><p class="muted sm">Progress lives in this browser. Move it between devices with a backup file. A backup from the Claude artifact version works here too.</p><div class="acts" style="gap:4px 22px;margin-top:4px"><button class="link" data-act="export">Download backup</button><label class="link" style="cursor:pointer">Restore from file<input type="file" id="impfile" accept=".json,application/json" hidden></label></div>
   <label class="f" for="imp" style="margin-top:14px">Or paste a backup<textarea id="imp" placeholder="Paste a backup here"></textarea></label><div class="acts" style="gap:4px 22px;margin-top:8px"><button class="link" data-act="import">Restore</button><button class="link" data-act="reset" style="color:var(--revive)">${RESET ? 'Tap again to erase everything' : 'Erase all progress'}</button></div>
   <div class="sech" style="margin-top:30px"><h2>More</h2></div><div class="acts" style="gap:4px 22px;margin-top:0"><a class="link" href="tajweed.html">Tajweed guide</a><a class="link" href="classic.html">Classic recitation tracker</a>${installEvt ? '<button class="link" data-act="install">Install as an app</button>' : ''}</div>
@@ -303,6 +304,8 @@ document.addEventListener('click', async e => {
     case 'delrecs': { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete every recording'; break; } const xs = await iall('sess').catch(() => []); for (const x of xs) { await idel('recs', x.id).catch(() => {}); await idel('sess', x.id).catch(() => {}); } toast('Recordings deleted'); render(); break; }
     case 'export': { const data = JSON.stringify({ app: 'hifdh-tracker', v: 2, at: new Date().toISOString(), data: serialize() }); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = 'hifdh-backup-' + dateOf(TODAY()).toLocaleDateString('en-CA') + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); break; }
     case 'import': importText($('#imp').value); break;
+    case 'tgtpick': pickSurah({ current: S.set.target, title: 'Which surah are you memorizing?', onPick: x => { S.set.target = x.s; touch(); render(); } }); break;
+    case 'tgtauto': S.set.target = 0; touch(); render(); break;
     case 'install': if (installEvt) { installEvt.prompt(); installEvt = null; } break;
     case 'reset': if (!RESET) { RESET = 1; render(); setTimeout(() => { RESET = 0; if (TAB === 'more') render(); }, 5000); break; } RESET = 0; resetState(); applySize(); toast('Everything erased'); render(); break;
   }
@@ -331,10 +334,8 @@ document.addEventListener('change', e => {
   if (t.id === 'newper') { S.set.newPer = Math.max(1, Math.min(30, +t.value || 3)); touch(); }
   if (t.id === 'reps') { S.set.reps = Math.max(3, Math.min(40, +t.value || 10)); touch(); }
   if (t.id === 'keep') { S.set.keep = Math.max(5, Math.min(500, +t.value || 40)); touch(); }
-  if (t.id === 'tgt') { S.set.target = +t.value; touch(); }
   if (t.id === 'rid' || t.id === 'rsel') { S.set.rid = t.value; touch(); if (Player.job) { const j = Player.job; Player.play(j.s, j.v, j.b, { rid: S.set.rid, repV: j.repV, rate: S.set.rate }); } }
   if (t.id === 'rate') { S.set.rate = +t.value; touch(); Player.setRate(S.set.rate); }
-  if (t.id === 'ps') { const n = META[+t.value - 1].v; $('#pa').max = n; $('#pb').max = n; $('#pa').value = 1; $('#pb').value = Math.min(n, 10); }
   if (t.id === 'impfile' && t.files[0]) { t.files[0].text().then(importText); }
 });
 setInterval(() => { if (!META.length) return; const ph = SKY.phase; computeSky(); if (ph !== SKY.phase && !sheetOpen() && !(TAB === 'recite' && R.mode !== 'home')) render(); }, 60000);

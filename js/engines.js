@@ -11,6 +11,15 @@ export async function mic() {
   stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
   return stream;
 }
+/* the Claude desktop app's built-in browser never grants the microphone */
+export const inClaudeApp = /\bClaude\//.test(navigator.userAgent);
+export function micError(e) {
+  if (inClaudeApp) return 'The Claude app\'s browser cannot use the microphone. Open this page in Chrome or Edge to recite.';
+  const n = e && e.name;
+  if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'No microphone found. Plug one in or check your sound settings, then press Start again.';
+  if (n === 'NotReadableError') return 'Another app is using the microphone. Close it, then press Start again.';
+  return 'The microphone is blocked. Allow it in the address bar (the mic icon), then press Start again.';
+}
 export function releaseMic() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } }
 
 /* session clock = recorded-audio time; pauses while the reciter plays */

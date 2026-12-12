@@ -3,9 +3,10 @@
 import { $, esc, AR, S, META, txt, txtNow, sname, plural, clock, rnd, shuffle, DIA, normAr, verseText, toast, touch, iget, iput, idel, iall,
   rec, colOf, catOf, CATNAME, gradeVerse, preview, rate, ensure, logAdd, chunks, plan, streak, totals, mark, sim, skyHead, fillTajweed, TODAY } from './core.js';
 import { Player, timings, playOnce, stopOnce, wordAudioUrl, reciter, RECITERS } from './audio.js';
-import { mic, releaseMic, Clock, Recorder, levelMeter, SpeechEngine, ModelEngine, loadModel, modelLoaded, MODELS, speed } from './engines.js';
+import { mic, releaseMic, Clock, Recorder, levelMeter, SpeechEngine, ModelEngine, loadModel, modelLoaded, MODELS, speed, micError, inClaudeApp } from './engines.js';
 import { Tracker, normWord } from './tracker.js';
 import { wordsHTML, ayahBtn, translations, openSheet, closeSheet, ICON, tjHTML } from './ui.js';
+import { pickSurah, stripHTML, paintStrip, bindStrip } from './picker.js';
 
 let H = { nav: () => {}, render: () => {} };
 export function initRecite(hooks) { H = hooks; }
@@ -14,16 +15,43 @@ const view = () => $('#v-recite');
 const isTab = () => location.hash.slice(1) === 'recite';
 
 /* ---------- range helpers ---------- */
+function rangeFor(s) { // a sensible passage when a surah is picked
+  const n = META[s - 1].v, ks = (S.v[s] || []).map((x, i) => x && x.st ? i + 1 : 0).filter(Boolean);
+  if (n <= 30) return { s, a: 1, b: n };
+  if (ks.length) return { s, a: ks[0], b: Math.min(ks[ks.length - 1], ks[0] + 19) };
+  return { s, a: 1, b: 10 };
+}
+const CHEV = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+function setRange(a, b) { const r = R.rng = { ...defRange(), a, b }, pa = $('#pa'), pb = $('#pb'); if (pa && +pa.value !== a) pa.value = a; if (pb && +pb.value !== b) pb.value = b; const c = $('#vcount'); if (c) c.textContent = plural(b - a + 1, 'verse'); return r; }
+/* typing a "from" past the end moves the end along (same length), and a
+ * "to" before the start moves the start back */
+function rangeEdit(id) {
+  const r = defRange(), n = META[r.s - 1].v, len = R.edit ? R.edit.b - R.edit.a : r.b - r.a; let { a, b } = r;
+  const v = parseInt(($('#' + id) || {}).value, 10);
+  if (v >= 1) {
+    if (id === 'pa') { a = Math.min(n, v); if (a > b) b = Math.min(n, a + len); }
+    else { b = Math.min(n, v); if (b < a) a = Math.max(1, b - len); }
+  }
+  setRange(a, b); paintStrip(a, b);
+}
+document.addEventListener('focusin', e => { if (e.target.id === 'pa' || e.target.id === 'pb') { const r = defRange(); R.edit = { a: r.a, b: r.b }; } });
+document.addEventListener('change', e => { if (e.target.id === 'pa' || e.target.id === 'pb') { rangeEdit(e.target.id); const r = defRange(); R.edit = { a: r.a, b: r.b }; } });
+document.addEventListener('keydown', e => { if ((e.target.id === 'pa' || e.target.id === 'pb') && e.key === 'Enter') { e.preventDefault(); rangeEdit(e.target.id); e.target.blur(); } });
+document.addEventListener('input', e => {
+  if (e.target.id !== 'pa' && e.target.id !== 'pb') return;
+  e.target.value = e.target.value.replace(/\D/g, '').slice(0, 3);
+  const n = META[defRange().s - 1].v, a = +$('#pa').value, b = +$('#pb').value;
+  if (a >= 1 && b >= a && b <= n) { R.rng = { ...defRange(), a, b }; paintStrip(a, b); const c = $('#vcount'); if (c) c.textContent = plural(b - a + 1, 'verse'); }
+});
 export function defRange() {
   if (R.rng) return R.rng;
   const c = plan().today[0]; if (c) return { s: c.s, a: c.a, b: c.b };
   return { s: 1, a: 1, b: 7 };
 }
 function readRange() {
-  const s = +$('#ps').value, n = META[s - 1].v;
-  let a = Math.max(1, Math.min(n, +$('#pa').value || 1)), b = Math.max(1, Math.min(n, +$('#pb').value || n));
-  if (b < a) [a, b] = [b, a];
-  return (R.rng = { s, a, b });
+  const ae = document.activeElement; if (ae && (ae.id === 'pa' || ae.id === 'pb')) rangeEdit(ae.id);
+  const r = defRange(), n = META[r.s - 1].v, a = Math.max(1, Math.min(n, r.a)), b = Math.max(a, Math.min(n, r.b));
+  return (R.rng = { s: r.s, a, b });
 }
 async function buildWords(rng) {
   const d = await txt(rng.s); if (S.set.tj) await fillTajweed(rng.s).catch(() => {});
@@ -51,10 +79,10 @@ export async function startLive(rng, o = {}) {
   const vis = o.vis || S.set.vis, eng = o.eng || S.set.eng, level = o.level || S.set.level;
   if (eng === 'speech' && !SpeechEngine.available()) { toast('Chrome recognition is not available in this browser. Using the Quran model.'); return startLive(rng, { ...o, eng: 'quran' }); }
   const { d, W } = await buildWords(rng);
-  const L = R.live = { ...rng, vis, eng, level, d, W, tracker: new Tracker(W, { level, aliases: S.alias }), state: 'starting', msg: 'Getting the microphone…', scrolledAt: 0, startedAt: Date.now() };
+  const L = R.live = { ...rng, vis, eng, level, d, W, tracker: new Tracker(W, { level, aliases: S.alias, fatiha: rng.s === 1 }), state: 'starting', msg: 'Getting the microphone…', scrolledAt: 0, startedAt: Date.now() };
   R.mode = 'live'; R.rng = rng;
   if (!isTab()) H.nav('recite'); renderLive(); scrollTo(0, 0);
-  try { L.stream = await mic(); } catch (e) { L.state = 'error'; L.msg = 'The microphone is blocked. Allow it in the address bar (the camera/mic icon), then press Start again.'; return paintStatus(); }
+  try { L.stream = await mic(); } catch (e) { L.state = 'error'; L.msg = micError(e); return paintStatus(); }
   if (R.live !== L) return;
   L.meter = levelMeter(L.stream);
   if (eng === 'quran' && !modelLoaded(S.set.model)) {
@@ -313,7 +341,7 @@ export async function startShadow(rng, o = {}) {
   const { d } = await buildWords(rng);
   const sh = R.sh = { ...rng, d, eng, v: rng.a, phase: 'prep', tries: 0, res: {}, msg: 'Getting the microphone…', learn: !!o.learn };
   R.mode = 'shadow'; R.rng = rng; if (!isTab()) H.nav('recite'); renderShadow(); scrollTo(0, 0);
-  try { sh.stream = await mic(); } catch (e) { sh.msg = 'The microphone is blocked. Allow it, then try again.'; return renderShadow(); }
+  try { sh.stream = await mic(); } catch (e) { sh.msg = micError(e); return renderShadow(); }
   if (eng === 'quran' && !modelLoaded(S.set.model)) { try { await loadModel(S.set.model, p => { sh.msg = progressText(p); paintShadowMsg(); }); } catch (e) { sh.msg = 'The Quran model could not load.'; return renderShadow(); } }
   sh.clock = new Clock();
   sink = {
@@ -487,7 +515,10 @@ export async function renderRecite() {
   const r = defRange(), m = META[r.s - 1], st = S.set;
   skyHead(`<h1 class="statement st2">Recite</h1><p class="sub">The app follows you word by word, like a teacher. Mistakes are flagged gently: a word only counts as missed once you have clearly moved past it.</p>`, { land: 1, lh: 80 });
   const modelState = modelLoaded(st.model) ? 'ready' : 'downloads about 100 to 160 MB once';
-  let h = `<div class="sec" style="padding-top:24px"><p class="sentence">Recite <select id="ps" aria-label="Surah">${META.map(x => `<option value="${x.n}"${x.n === r.s ? ' selected' : ''}>${esc(x.tr)}</option>`).join('')}</select> from <input type="number" id="pa" min="1" max="${m.v}" value="${r.a}" aria-label="From verse"> to <input type="number" id="pb" min="1" max="${m.v}" value="${r.b}" aria-label="To verse">.</p>
+  let h = `${inClaudeApp ? '<div class="sec" style="padding-top:20px"><p class="warnline">This browser cannot use the microphone. To recite, open <b>light-re.github.io/quran-recitation-tracker</b> in Chrome or Edge.</p></div>' : ''}<div class="sec" style="padding-top:22px"><div class="rpick"><span class="lab">Recite</span>
+  <button class="spick" data-act="spick" aria-label="Surah ${esc(m.tr)}, tap to change"><span class="spn">${esc(m.tr)}</span>${CHEV}<span class="spa kufi">${esc(m.ar)}</span></button>
+  <div class="vrange"><span>Verses</span><input type="text" id="pa" class="vnum" inputmode="numeric" autocomplete="off" value="${r.a}" aria-label="From verse"><span>to</span><input type="text" id="pb" class="vnum" inputmode="numeric" autocomplete="off" value="${r.b}" aria-label="To verse"><span class="muted">of ${m.v} · <span id="vcount">${plural(r.b - r.a + 1, 'verse')}</span></span></div>
+  ${stripHTML(r.s, r.a, r.b)}</div>
   <div class="quick"><button class="link" data-act="pq" data-k="due">Most urgent due</button><button class="link" data-act="pq" data-k="weak">Weakest spot</button><button class="link" data-act="pq" data-k="all">Whole surah</button><button class="link" data-act="pq" data-k="known">My known verses</button></div>
   <div class="opts">
    <div><span class="lab">Text while reciting</span><div class="seg">${[['hidden', 'Hidden'], ['first', 'First words'], ['full', 'Visible']].map(([k, l]) => `<button data-act="sset" data-k="vis" data-v="${k}" aria-pressed="${st.vis === k}">${l}</button>`).join('')}</div></div>
@@ -506,6 +537,7 @@ export async function renderRecite() {
   </div></div>
   <div class="sec"><div class="sech"><h2>Your recordings</h2><span id="reccount"></span></div><div class="rows" id="reclist"><p class="empty">Loading…</p></div></div>`;
   view().innerHTML = h;
+  paintStrip(r.a, r.b); bindStrip((a, b) => setRange(a, b));
   listRecordings();
 }
 async function listRecordings(all) {
@@ -520,6 +552,7 @@ async function listRecordings(all) {
 export async function handle(A, b, e) {
   const s = +b.dataset.s, v = +b.dataset.v;
   switch (A) {
+    case 'spick': pickSurah({ current: defRange().s, title: 'Recite which surah?', onPick: x => { R.rng = x.a ? x : rangeFor(x.s); renderRecite(); } }); return true;
     case 'go-live': { const r = readRange(); R.queue = []; R.qi = 0; startLive(r); return true; }
     case 'pq': { const r = readRange(), k = b.dataset.k, n = META[r.s - 1].v;
       if (k === 'all') R.rng = { s: r.s, a: 1, b: n };

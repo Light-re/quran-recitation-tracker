@@ -1,8 +1,8 @@
 /* Offline support: the app shell and Quran text are cached; quran.com data
  * (timings, word meanings) is cached after first use. Audio and the speech
  * model are not touched here (the model has its own cache). */
-const V = 'hifdh-v2';
-const SHELL = ['./', 'index.html', 'js/main.js', 'js/core.js', 'js/ui.js', 'js/audio.js', 'js/recite.js', 'js/tracker.js', 'js/engines.js', 'js/asr-worker.js',
+const V = 'hifdh-v3';
+const SHELL = ['./', 'index.html', 'js/main.js', 'js/picker.js', 'js/core.js', 'js/ui.js', 'js/audio.js', 'js/recite.js', 'js/tracker.js', 'js/engines.js', 'js/asr-worker.js',
   'data/meta.json', 'data/similar.json', 'manifest.webmanifest', 'icons/icon-192.png', 'tajweed.html'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

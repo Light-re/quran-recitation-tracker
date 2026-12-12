@@ -59,11 +59,38 @@ const PREFIX = 'لوفبكس';
 const prefixSwap = (a, b) => (a.length === b.length + 1 && PREFIX.includes(a[0]) && a.slice(1) === b) || (b.length === a.length + 1 && PREFIX.includes(b[0]) && b.slice(1) === a);
 const stripAl = w => w.length >= 4 && w.startsWith('ال') ? w.slice(2) : w;
 
+/* Isti'adha and basmala said before reciting are not part of the passage
+ * (except the basmala of al-Fatiha, which is its first verse). */
+const ISTI = ['اعوذ', 'بالله', 'من', 'الشيطان', 'الرجيم'], BASM = ['بسم', 'الله', 'الرحمن', 'الرحيم'];
+const near = (a, b) => similarity(a, b) >= 0.7;
+/* how many leading tokens are this phrase, or 0; partial phrases count when
+ * the tokens run out (an interim guess still being spoken) */
+function leading(toks, seq, need) {
+  if (!toks.length || !near(toks[0], seq[0])) return 0;
+  let i = 0, j = 0, hit = 0;
+  while (i < toks.length && j < seq.length) {
+    if (near(toks[i], seq[j])) { hit++; i++; j++; }
+    else if (j + 1 < seq.length && near(toks[i], seq[j + 1])) j++; // a word the recognizer dropped
+    else break;
+  }
+  return hit >= need || (i === toks.length && hit >= 1) ? i : 0;
+}
+export function stripPreamble(toks, keepBasmala) {
+  let k = 0, n;
+  for (let guard = 0; guard < 4; guard++) {
+    if ((n = leading(toks.slice(k), ISTI, 3))) { k += n; continue; }
+    if (!keepBasmala && (n = leading(toks.slice(k), BASM, 3))) { k += n; continue; }
+    break;
+  }
+  return k ? toks.slice(k) : toks;
+}
+
 const WINDOW = 8, BACK_WINDOW = 2, POSITION_BIAS = 0.04, LOCAL_BACK = 14, MIN_RELOC = 4, RELOC_COOLDOWN = 2;
 
 export class Tracker {
   /* words: [{ n: normalized text, raw, v: verse number, i: word index in verse }] */
-  constructor(words, { level = 'normal', aliases = {}, relocate = true } = {}) {
+  constructor(words, { level = 'normal', aliases = {}, relocate = true, fatiha = false } = {}) {
+    this.fatiha = fatiha;
     this.words = words.map(w => ({ ...w, n2: w.raw ? normWord2(w.raw) : w.n }));
     this.L = LEVELS[level] || LEVELS.normal;
     this.aliases = aliases;
@@ -147,8 +174,10 @@ export class Tracker {
   findRelocation(tokens) { const q = this.findAnchor(tokens); if (q >= 0 || tokens.length <= 3) return q; return this.findAnchor(tokens.slice(1)); }
 
   /* Interim guess: show where the reciter probably is, change nothing. */
+  /* the basmala counts only where the next expected word is the basmala itself */
+  pre(toks) { const w = this.words[this.pos]; return stripPreamble(toks, this.fatiha || !!(w && w.n === 'بسم')); }
   interim(text, now) {
-    const toks = String(text).split(/\s+/).map(normWord).filter(Boolean);
+    const toks = this.pre(String(text).split(/\s+/).map(normWord).filter(Boolean));
     this.tentative = new Set();
     if (!toks.length) return this.tentative;
     let r = this.align(toks, this.pos);
@@ -160,7 +189,7 @@ export class Tracker {
   /* A settled phrase. alts: [[word,...], ...] primary transcript first.
    * span: optional {from, to} audio time of the phrase (session clock). */
   final(alts, now, span) {
-    alts = alts.map(a => (Array.isArray(a) ? a : String(a).split(/\s+/)).map(normWord).filter(Boolean)).filter(a => a.length);
+    alts = alts.map(a => this.pre((Array.isArray(a) ? a : String(a).split(/\s+/)).map(normWord).filter(Boolean))).filter(a => a.length);
     this.tentative = new Set();
     if (!alts.length) return;
     this.log.push(alts[0].join(' '));
