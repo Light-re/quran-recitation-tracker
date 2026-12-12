@@ -1,7 +1,7 @@
 /* App shell: routing, Today, Mushaf, Progress, More, the mini player. */
 import { $, esc, AR, S, META, loadMeta, loadState, txt, txtNow, sim, sname, plural, mins, clock, fmtDay, fmtDue, dateOf, TODAY, pad3, toast, touch, saveNow,
-  serialize, replaceState, resetState, iall, idel, CITIES, rec, ensure, Rv, dueDay, isDue, catOf, CATCOL, CATNAME, colOf, strCol, mark, logAdd, dayLog, streak, bestStreak,
-  chunks, plan, totals, target, nextNew, surahStats, meter, surahKind, computeSky, SKY, hm, leftTxt, juzData, skyHead, prayerBar, JUZSTART, fillTajweed, verseText } from './core.js';
+  serialize, replaceState, resetState, iall, idel, rec, ensure, Rv, dueDay, isDue, catOf, CATCOL, CATNAME, colOf, strCol, mark, logAdd, dayLog, streak, bestStreak,
+  chunks, plan, totals, target, nextNew, surahStats, meter, surahKind, computeSky, SKY, juzData, skyHead, JUZSTART, fillTajweed, verseText } from './core.js';
 import { Player, RECITERS, reciter, timings, playOnce, wordAudioUrl } from './audio.js';
 import { R, initRecite, renderRecite, handle as reciteHandle, startLive, startShadow, startQueue, startDrill, commitResult, stopAll } from './recite.js';
 import { loadModel, modelLoaded, MODELS, hasGPU, setDevicePref, speed } from './engines.js';
@@ -40,7 +40,7 @@ function rToday() {
   const T = totals(), P0 = plan(), t = TODAY(), lg = dayLog(t), d = new Date(), ts = target(), nn = ts ? nextNew(ts) : [], has = T.mem + T.learn;
   const nP = P0.today.length, pct = T.mem / 6236 * 100;
   const statement = !has ? 'Map what you<br>already know.' : nP ? `${nP} ${nP === 1 ? 'portion' : 'portions'}<br><em>to revise.</em>` : lg[0] + lg[1] ? 'Revision done<br><em>for today.</em>' : 'Nothing due.<br><em>Time for new verses.</em>';
-  skyHead(`<p class="eyebrow">${esc(d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))} · ${esc(SKY.next[0].toUpperCase() + SKY.next.slice(1))} in ${leftTxt()}</p><h1 class="statement">${statement}</h1>
+  skyHead(`<p class="eyebrow">${esc(d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}</p><h1 class="statement">${statement}</h1>
     <p class="sub">${!has ? 'Mark the surahs you have memorized, solid or shaky. Then recite to the app every day: it listens, follows you word by word and plans what to revise.' : nP ? `About ${mins(P0.used)}. Recite each portion from memory, weakest first.` : `${lg[0] + lg[1] ? plural(lg[0] + lg[1], 'verse') + ' practised today. ' : ''}Your revision is up to date.`}</p>
     <div class="acts">${nP ? `<button class="btn pri" data-act="startday">${ICON.mic}Start revision</button>` : ''}${!has ? `<button class="btn pri" data-act="setup">Mark what I know</button>` : ''}${ts && nn.length && !nP ? `<button class="btn pri" data-act="learnnew" data-s="${ts}" data-a="${nn[0]}" data-b="${nn[nn.length - 1]}">Learn ${esc(sname(ts))} ${nn[0]}${nn.length > 1 ? '–' + nn[nn.length - 1] : ''}</button>` : ''}<button class="btn" data-act="go" data-t="recite">Recite anything</button></div>
     ${has ? `<div class="facts"><span><b>${streak()}</b>day streak</span><span><b>${T.mem}</b>verses held</span><span><b>${pct > 0 && pct < 1 ? pct.toFixed(1) : Math.round(pct)}%</b>of the Quran</span></div>` : ''}`, { land: 1, lh: has ? 130 : 100 });
@@ -212,8 +212,8 @@ function rProgress() {
 /* ---------- MORE ---------- */
 let RESET = 0;
 async function rMore() {
-  const st = S.set, notes = Object.entries(S.notes).filter(([, n]) => n.n || n.f || (n.m && n.m.length)), loc = st.loc || CITIES[0];
-  skyHead(`<h1 class="statement st2">Notes &amp;<br><em>settings</em></h1><p class="sub">Everything stays on this device. The sky follows the prayer times in ${esc(loc[0])}.</p>`, {});
+  const st = S.set, notes = Object.entries(S.notes).filter(([, n]) => n.n || n.f || (n.m && n.m.length));
+  skyHead(`<h1 class="statement st2">Notes &amp;<br><em>settings</em></h1><p class="sub">Everything stays on this device.</p>`, {});
   const gpu = await hasGPU().catch(() => false), dvc = st.dev === 'cpu' || !gpu ? 'cpu' : 'gpu', mm = MODELS[st.model] || MODELS.base;
   let est = null; try { est = await navigator.storage.estimate(); } catch (e) {}
   $('#v-more').innerHTML = `<div class="cols"><div class="sec"><div class="sech"><h2>Notes and bookmarks</h2><span>${notes.length}</span></div><div class="rows">${notes.length ? notes.map(([k, n]) => { const [s, v] = k.split(':').map(Number); return `<button class="item" data-act="jump" data-s="${s}" data-v="${v}" style="grid-template-columns:minmax(0,1fr)"><div class="t" style="font-size:16px"><span>${esc(sname(s))} ${esc(k)}</span><span class="muted xs" style="font-weight:500">${[n.f ? 'bookmarked' : '', n.m && n.m.length ? 'linked ' + n.m.join(', ') : ''].filter(Boolean).map(esc).join(' · ')}</span></div>${n.n ? `<div class="m" style="color:var(--ink)">${esc(n.n)}</div>` : ''}</button>`; }).join('') : '<p class="empty">Tap a verse number in the Mushaf to write a note, bookmark it or link a look-alike verse.</p>'}</div>
@@ -230,8 +230,7 @@ async function rMore() {
   <div class="item" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><label class="f" for="rid">Reciter<select id="rid">${RECITERS.map(r => `<option value="${r.id}"${r.id === st.rid ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label><label class="f" for="rate">Speed<select id="rate">${[.75, .9, 1, 1.15, 1.3].map(x => `<option value="${x}"${+st.rate === x ? ' selected' : ''}>${x}×</option>`).join('')}</select></label></div>
   </div>
   <div class="sech" style="margin-top:30px"><h2>Sky</h2></div><div class="rows">
-  <div class="item" style="grid-template-columns:minmax(0,1fr)"><label class="f" for="city">Prayer times for<select id="city">${CITIES.map((c, i) => `<option value="${i}"${c[0] === loc[0] ? ' selected' : ''}>${esc(c[0])}</option>`).join('')}</select></label><span class="muted xs">Muslim World League angles, Asr by shadow length one. ${['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].map(k => k[0].toUpperCase() + k.slice(1) + ' ' + hm(SKY.T[k])).join(', ')}.</span></div>
-  <div class="item" style="grid-template-columns:minmax(0,1fr)"><span class="muted sm">Sky colour</span><div class="seg">${[['auto', 'Live'], ['fajr', 'Fajr'], ['noon', 'Noon'], ['asr', 'Asr'], ['maghrib', 'Maghrib'], ['night', 'Night']].map(([k, l]) => `<button data-act="sset" data-k="sky" data-v="${k}" aria-pressed="${(st.sky || 'auto') === k}">${l}</button>`).join('')}</div></div></div>
+  <div class="item" style="grid-template-columns:minmax(0,1fr)"><span class="muted sm">Sky colour</span><div class="seg">${[['auto', 'Time of day'], ['dawn', 'Dawn'], ['noon', 'Day'], ['sunset', 'Sunset'], ['night', 'Night']].map(([k, l]) => `<button data-act="sset" data-k="sky" data-v="${k}" aria-pressed="${(st.sky || 'auto') === k}">${l}</button>`).join('')}</div></div></div>
   <div class="sech" style="margin-top:30px"><h2>Plan</h2></div><div class="rows">
   <div class="item" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><label class="f" for="goal">Daily revision, minutes<input type="number" id="goal" min="5" max="240" step="5" value="${st.goal}"></label><label class="f" for="newper">New verses per lesson<input type="number" id="newper" min="1" max="30" value="${st.newPer}"></label></div>
   <div class="item" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><label class="f" for="reps">Repetitions when learning<input type="number" id="reps" min="3" max="40" value="${st.reps || 10}"></label><label class="f" for="tgt">Surah I am memorizing<select id="tgt"><option value="0">Choose for me</option>${META.map(m => `<option value="${m.n}"${st.target === m.n ? ' selected' : ''}>${m.n}. ${esc(m.tr)}</option>`).join('')}</select></label></div></div>
@@ -333,13 +332,12 @@ document.addEventListener('change', e => {
   if (t.id === 'reps') { S.set.reps = Math.max(3, Math.min(40, +t.value || 10)); touch(); }
   if (t.id === 'keep') { S.set.keep = Math.max(5, Math.min(500, +t.value || 40)); touch(); }
   if (t.id === 'tgt') { S.set.target = +t.value; touch(); }
-  if (t.id === 'city') { S.set.loc = CITIES[+t.value]; touch(); render(); }
   if (t.id === 'rid' || t.id === 'rsel') { S.set.rid = t.value; touch(); if (Player.job) { const j = Player.job; Player.play(j.s, j.v, j.b, { rid: S.set.rid, repV: j.repV, rate: S.set.rate }); } }
   if (t.id === 'rate') { S.set.rate = +t.value; touch(); Player.setRate(S.set.rate); }
   if (t.id === 'ps') { const n = META[+t.value - 1].v; $('#pa').max = n; $('#pb').max = n; $('#pa').value = 1; $('#pb').value = Math.min(n, 10); }
   if (t.id === 'impfile' && t.files[0]) { t.files[0].text().then(importText); }
 });
-setInterval(() => { if (!META.length) return; const ph = SKY.phase, cur = SKY.cur; computeSky(); if (ph !== SKY.phase || cur !== SKY.cur) { if (!sheetOpen() && !(TAB === 'recite' && R.mode !== 'home')) render(); } else { const p = document.querySelector('.pbar'); if (p) p.outerHTML = prayerBar(); } }, 60000);
+setInterval(() => { if (!META.length) return; const ph = SKY.phase; computeSky(); if (ph !== SKY.phase && !sheetOpen() && !(TAB === 'recite' && R.mode !== 'home')) render(); }, 60000);
 
 /* ---------- boot ---------- */
 (async () => {

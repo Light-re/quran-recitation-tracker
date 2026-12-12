@@ -15,18 +15,18 @@
 <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Schibsted+Grotesk:wght@400;500;600;700&family=Reem+Kufi:wght@500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE everyday devotion: quiet, exact, a little wonder at the sky
-   IDEA the real sky over you at this prayer time; your memorized Quran is the mountain range on its horizon
+   IDEA the sky at this time of day; your memorized Quran is the mountain range on its horizon
    PICTURE full-bleed sky with sun or moon, 30 juz peaks whose ridge glows by memory strength
    COLOUR sky stops per phase; dark ground below the horizon carries all reading and reciting
    TYPE Schibsted Grotesk for Latin, Amiri Quran for the text, Reem Kufi for surah names
    LAYOUT sky zone with the statement on top, ground zone with rows and hairlines; bottom tabs on phone */
 :root{--pbtn:#0b1230;--s1:#060a1f;--s2:#0f1940;--s3:#2a3570;--sink:#f3f0e8;--smut:rgba(243,240,232,.72);--ground:#090d24;--ink:#f3f0e8;--mut:rgba(243,240,232,.62);--line:rgba(243,240,232,.14);--line2:rgba(243,240,232,.32);--stars:1;--strong:#3fe3c6;--fading:#ffd166;--weak:#ff9d57;--revive:#ff5a72;--learn:#9fb9ff;--none:rgba(243,240,232,.14);--qs:1;
 --tj-silent:#9a9a9a;--tj-ghunna:#2fc76a;--tj-qalqala:#2fd9ff;--tj-madd2:#ffb3d9;--tj-madd246:#ff8e3b;--tj-madd45:#ff5e8e;--tj-madd6:#ff4040}
-html[data-phase=fajr]{--s1:#0e1640;--s2:#3b3d7c;--s3:#e88a7d;--ground:#11163a;--stars:.45}
+html[data-phase=dawn]{--s1:#0e1640;--s2:#3b3d7c;--s3:#e88a7d;--ground:#11163a;--stars:.45}
 html[data-phase=morning]{--pbtn:#fff;--s1:#4d9be3;--s2:#93c9f2;--s3:#ffe2b8;--sink:#07203c;--smut:rgba(7,32,60,.72);--ground:#0d2a45;--stars:0}
 html[data-phase=noon]{--pbtn:#fff;--s1:#4aa0ec;--s2:#93cdf6;--s3:#e5f4fd;--sink:#062039;--smut:rgba(6,32,57,.7);--ground:#0c2b47;--stars:0}
-html[data-phase=asr]{--pbtn:#fff;--s1:#4a86cf;--s2:#a2c3e2;--s3:#f7cc85;--sink:#0d1f38;--smut:rgba(13,31,56,.72);--ground:#1b2238;--stars:0}
-html[data-phase=maghrib]{--s1:#272c68;--s2:#b64b77;--s3:#ff9a4c;--ground:#1a1230;--stars:.25}
+html[data-phase=afternoon]{--pbtn:#fff;--s1:#4a86cf;--s2:#a2c3e2;--s3:#f7cc85;--sink:#0d1f38;--smut:rgba(13,31,56,.72);--ground:#1b2238;--stars:0}
+html[data-phase=sunset]{--s1:#272c68;--s2:#b64b77;--s3:#ff9a4c;--ground:#1a1230;--stars:.25}
 html[data-phase=dusk]{--s1:#0d1237;--s2:#33296a;--s3:#8a4c8a;--ground:#100c2a;--stars:.7}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--ground);color:var(--ink)}
@@ -50,13 +50,7 @@ a{color:inherit}
 .orb{position:absolute;z-index:0;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;pointer-events:none;transition:left 1.2s ease,top 1.2s ease}
 .orb.sun{background:radial-gradient(circle at 40% 38%,#fffbe8 0 30%,#ffe08a 62%,#ffc25c 100%);box-shadow:0 0 60px 18px rgba(255,214,120,.45)}
 .orb.moon{width:46px;height:46px;margin:-23px 0 0 -23px;background:#f3f0e8;box-shadow:0 0 40px 6px rgba(243,240,232,.18);-webkit-mask:radial-gradient(circle at 72% 38%,transparent 0 46%,#000 47%);mask:radial-gradient(circle at 72% 38%,transparent 0 46%,#000 47%)}
-.pbar{position:relative;display:flex;align-items:stretch;padding-top:14px;font-size:13px;font-variant-numeric:tabular-nums;overflow-x:auto;scrollbar-width:none}
-.pbar::-webkit-scrollbar{display:none}
-.pbar span{flex:1 0 auto;padding:6px 10px 8px 0;border-top:2px solid color-mix(in srgb,var(--sink) 22%,transparent);color:var(--smut);white-space:nowrap}
-.pbar span b{display:block;font-weight:600;color:var(--sink);font-size:14px}
-.pbar span.now{border-top-color:var(--sink);color:var(--sink)}
-.pbar span.now b::after{content:" · now";font-weight:500;color:var(--smut)}
-.skyin{position:relative;padding:22px 0 0}
+.skyin{position:relative;padding:40px 0 0}
 .eyebrow{font-size:14px;color:var(--smut);margin:0 0 10px}
 .statement{font-size:clamp(40px,9.5vw,76px);line-height:.98;letter-spacing:-.04em;font-weight:700;max-width:14ch}
 .statement em{font-style:normal;color:var(--smut)}
@@ -237,8 +231,7 @@ body.playing .mini{display:block}
 .mini .ctl button{min-width:40px;min-height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px}
 .mini .ctl button svg{width:20px;height:20px;fill:currentColor}
 .mini .ctl .pp{background:var(--ink);color:var(--ground)}
-@media(min-width:900px){body{padding-bottom:0}body.playing{padding-bottom:70px}.mini{bottom:0}.tabs{position:absolute;top:0;bottom:auto;left:auto;right:max(20px,calc((100vw - 1080px)/2));background:transparent;border:0;backdrop-filter:none;-webkit-backdrop-filter:none;display:flex;gap:22px;padding-top:12px}.tabs a{flex-direction:row;color:var(--smut);font-size:15px;min-height:40px;gap:7px}.tabs a svg{width:18px;height:18px}.tabs a[aria-current=page]{color:var(--sink)}.tabs a[aria-current=page]::before{top:auto;bottom:2px;left:0;right:0;background:var(--sink)}.bar,.rate{bottom:0}body.playing .bar,body.playing .rate{bottom:62px}.selbar{bottom:18px}.pbar{max-width:calc(100% - 540px)}}
-.sheet{position:fixed;inset:0;z-index:60;display:none;align-items:flex-end;justify-content:center;background:rgba(3,5,16,.55)}
+@media(min-width:900px){body{padding-bottom:0}body.playing{padding-bottom:70px}.mini{bottom:0}.tabs{position:absolute;top:0;bottom:auto;left:auto;right:max(20px,calc((100vw - 1080px)/2));background:transparent;border:0;backdrop-filter:none;-webkit-backdrop-filter:none;display:flex;gap:22px;padding-top:12px}.tabs a{flex-direction:row;color:var(--smut);font-size:15px;min-height:40px;gap:7px}.tabs a svg{width:18px;height:18px}.tabs a[aria-current=page]{color:var(--sink)}.tabs a[aria-current=page]::before{top:auto;bottom:2px;left:0;right:0;background:var(--sink)}.bar,.rate{bottom:0}body.playing .bar,body.playing .rate{bottom:62px}.selbar{bottom:18px}.sheet{position:fixed;inset:0;z-index:60;display:none;align-items:flex-end;justify-content:center;background:rgba(3,5,16,.55)}
 .sheet.on{display:flex}
 .sheet .box{background:var(--ground);border-top:1px solid var(--line2);width:100%;max-width:680px;max-height:90svh;overflow:auto;border-radius:22px 22px 0 0;padding:8px 22px calc(26px + env(safe-area-inset-bottom,0px));animation:up .28s cubic-bezier(.2,.8,.2,1)}
 @media(min-width:700px){.sheet{align-items:center}.sheet .box{border-radius:22px;border:1px solid var(--line2)}}

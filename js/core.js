@@ -1,5 +1,5 @@
 /* Core: helpers, data loading, saved state, IndexedDB, spaced repetition,
- * prayer-time sky and the juz landscape. No DOM rendering of views here. */
+ * time-of-day sky and the juz landscape. No DOM rendering of views here. */
 
 /* ---------- helpers ---------- */
 export const $ = s => document.querySelector(s);
@@ -80,9 +80,8 @@ export const idel = (store, key) => tx(store, 'readwrite', o => o.delete(key));
 export const iall = store => tx(store, 'readonly', o => o.getAll());
 
 /* ---------- saved state ---------- */
-export const CITIES = [['St. Gallen',47.424,9.377],['Zürich',47.377,8.541],['Winterthur',47.5,8.724],['Bern',46.948,7.447],['Basel',47.559,7.588],['Luzern',47.05,8.309],['Genève',46.204,6.143],['Lausanne',46.52,6.633],['Konstanz',47.66,9.175],['München',48.137,11.575],['Makkah',21.389,39.858],['Madinah',24.468,39.614],['Tokyo',35.676,139.65],['Osaka',34.694,135.502],['London',51.507,-0.128],['Istanbul',41.008,28.978]];
 export const DEF = {
-  set: { lang: 'en', tr: 1, goal: 20, newPer: 3, size: 1, target: 0, reps: 10, loc: CITIES[0], sky: 'auto',
+  set: { lang: 'en', tr: 1, goal: 20, newPer: 3, size: 1, target: 0, reps: 10, sky: 'auto',
     rid: 'dosari', eng: 'speech', model: 'base', level: 'normal', vis: 'hidden', rec: 1, tj: 1, rate: 1, repV: 1, keep: 40, wbw: 1, dev: 'auto' },
   v: {}, log: {}, notes: {}, alias: {}, hist: [], wm: {}
 };
@@ -93,7 +92,8 @@ export const serialize = () => { const o = { set: S.set, log: S.log, notes: S.no
 export function deserialize(o) {
   const st = JSON.parse(JSON.stringify(DEF));
   Object.assign(st.set, (o && o.set) || {});
-  if (!Array.isArray(st.set.loc)) st.set.loc = CITIES[0];
+  delete st.set.loc;
+  if (['fajr', 'asr', 'maghrib'].includes(st.set.sky)) st.set.sky = { fajr: 'dawn', asr: 'afternoon', maghrib: 'sunset' }[st.set.sky];
   for (const k of ['log', 'notes', 'alias', 'wm']) st[k] = JSON.parse(JSON.stringify((o && o[k]) || {}));
   st.hist = Array.isArray(o && o.hist) ? o.hist.slice(-400) : [];
   for (const k in ((o && o.v) || {})) if (META[k - 1]) st.v[k] = dec(o.v[k], META[k - 1].v);
@@ -176,43 +176,26 @@ export function surahStats(s) { const arr = S.v[s] || [], n = META[s - 1].v, c =
 export const meter = (c, n) => `<div class="meter">${[5, 4, 3, 2, 1].map(k => c[k] ? `<i style="width:${c[k] / n * 100}%;background:${CATCOL[k]}"></i>` : '').join('')}</div>`;
 export function surahKind(s) { const arr = S.v[s]; if (!arr) return 'none'; let k = null; for (const r of arr) { const x = !r ? 'none' : r.st === 1 ? 'learn' : catOf(r) <= 2 ? 'shaky' : 'solid'; if (k === null) k = x; else if (k !== x) return 'mixed'; } return k; }
 
-/* ---------- prayer times and sky ---------- */
-const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI, fixA = a => ((a % 360) + 360) % 360, fixH = h => ((h % 24) + 24) % 24;
-function julian(y, m, d) { if (m <= 2) { y--; m += 12; } const A = Math.floor(y / 100), B = 2 - A + Math.floor(A / 4); return Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + d + B - 1524.5; }
-function sunPos(jd) { const D = jd - 2451545, g = fixA(357.529 + .98560028 * D), q = fixA(280.459 + .98564736 * D), L = fixA(q + 1.915 * Math.sin(rad(g)) + .02 * Math.sin(rad(2 * g))), e = 23.439 - .00000036 * D; const RA = deg(Math.atan2(Math.cos(rad(e)) * Math.sin(rad(L)), Math.cos(rad(L)))) / 15; return { decl: deg(Math.asin(Math.sin(rad(e)) * Math.sin(rad(L)))), eqt: q / 15 - fixH(RA) }; }
-export function prayerTimes(date, lat, lng) {
-  const jd = julian(date.getFullYear(), date.getMonth() + 1, date.getDate()) - lng / 360, tz = -date.getTimezoneOffset() / 60;
-  const mid = t => fixH(12 - sunPos(jd + t).eqt);
-  const ang = (a, t, ccw) => { const { decl } = sunPos(jd + t), c = (-Math.sin(rad(a)) - Math.sin(rad(decl)) * Math.sin(rad(lat))) / (Math.cos(rad(decl)) * Math.cos(rad(lat))); const T = deg(Math.acos(c)) / 15; return mid(t) + (ccw ? -T : T); };
-  const asr = t => { const { decl } = sunPos(jd + t); return ang(-deg(Math.atan(1 / (1 + Math.tan(rad(Math.abs(lat - decl)))))), t, false); };
-  const T = { fajr: ang(18, 5 / 24, true), sunrise: ang(.833, 6 / 24, true), dhuhr: mid(.5), asr: asr(13 / 24), maghrib: ang(.833, .75, false), isha: ang(17, .75, false) };
-  for (const k in T) T[k] += tz - lng / 15; T.dhuhr += 1 / 60;
-  const night = 24 - (T.maghrib - T.sunrise);
-  if (!(T.fajr > 0) || T.sunrise - T.fajr > night * .3) T.fajr = T.sunrise - night * .3;
-  if (!(T.isha > 0) || T.isha - T.maghrib > night * .2833) T.isha = T.maghrib + night * .2833;
-  return T;
-}
-export const hm = h => { h = fixH(h); let H = Math.floor(h), M = Math.round((h - H) * 60); if (M === 60) { H = (H + 1) % 24; M = 0; } return String(H).padStart(2, '0') + ':' + String(M).padStart(2, '0'); };
-export let SKY = { T: null, phase: 'night', f: .5, cur: 'isha', next: 'fajr', left: 0 };
+/* ---------- sky ----------
+ * The sky only follows the clock, as decoration. The app shows no prayer
+ * times: those come from the local mosque. */
+export let SKY = { phase: 'night', f: .5 };
+const PHASES = [[5, 'night'], [7, 'dawn'], [11, 'morning'], [15, 'noon'], [17.5, 'afternoon'], [18.5, 'sunset'], [21, 'dusk'], [24, 'night']];
 export function computeSky() {
-  const now = new Date(), loc = S.set.loc || CITIES[0], T = prayerTimes(now, loc[1], loc[2]), h = now.getHours() + now.getMinutes() / 60;
-  let ph; if (h < T.fajr || h >= T.isha) ph = 'night'; else if (h < T.sunrise) ph = 'fajr'; else if (h < (T.sunrise + T.dhuhr) / 2) ph = 'morning'; else if (h < T.asr) ph = 'noon'; else if (h < T.maghrib - .6) ph = 'asr'; else if (h < T.maghrib + .4) ph = 'maghrib'; else ph = 'dusk';
-  const manual = S.set.sky && S.set.sky !== 'auto';
+  const now = new Date(), h = now.getHours() + now.getMinutes() / 60;
+  let ph = PHASES.find(x => h < x[0])[1];
+  const manual = S.set.sky && S.set.sky !== 'auto' && PHASES.some(x => x[1] === S.set.sky);
   if (manual) ph = S.set.sky;
-  const day = ['morning', 'noon', 'asr', 'maghrib'].includes(ph);
-  let f; if (day) f = (h - T.sunrise) / (T.maghrib - T.sunrise); else { const len = 24 - (T.maghrib - T.sunrise); f = ((h - T.maghrib + 24) % 24) / len; }
-  if (manual) f = { fajr: .9, morning: .22, noon: .5, asr: .72, maghrib: .96, dusk: .15, night: .5 }[ph];
-  const order = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']; let cur = 'isha'; for (const k of order) if (h >= T[k]) cur = k; if (h < T.fajr) cur = 'isha';
-  const nx = order.find(k => T[k] > h) || 'fajr'; const left = ((T[nx] - h) + 24) % 24;
-  SKY = { T, phase: ph, f: Math.max(0, Math.min(1, f)), cur, next: nx, left };
+  const day = ['morning', 'noon', 'afternoon', 'sunset'].includes(ph);
+  let f = day ? (h - 7) / 11.5 : ((h - 18.5 + 24) % 24) / 12.5;
+  if (manual) f = { dawn: .9, morning: .22, noon: .5, afternoon: .72, sunset: .96, dusk: .15, night: .5 }[ph];
+  SKY = { phase: ph, f: Math.max(0, Math.min(1, f)) };
   document.documentElement.dataset.phase = ph;
   return SKY;
 }
 function starsSVG() { let s = 7, o = ''; const r = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 90; i++) { const x = r() * 100, y = r() * 70, z = r(); o += `<circle cx="${x.toFixed(2)}%" cy="${y.toFixed(2)}%" r="${(z * 1.3 + .3).toFixed(2)}" ${i % 9 === 0 ? 'class="tw" style="animation-delay:' + (i % 7) * .6 + 's"' : ''} opacity="${(.35 + z * .65).toFixed(2)}"/>`; } return `<svg class="stars" aria-hidden="true">${o}</svg>`; }
 const STARS = starsSVG();
-function orb(lh) { const sun = ['morning', 'noon', 'asr', 'maghrib'].includes(SKY.phase); const f = SKY.f, x = 7 + f * 86, base = 96 + lh * .42, y = base - Math.sin(Math.PI * f) * (base - 36); return `<div class="orb ${sun ? 'sun' : 'moon'}" style="left:${x}%;top:${y}px"></div>`; }
-export function prayerBar() { const T = SKY.T; return `<div class="pbar" aria-label="Prayer times today">${[['fajr', 'Fajr'], ['dhuhr', 'Dhuhr'], ['asr', 'Asr'], ['maghrib', 'Maghrib'], ['isha', 'Isha']].map(([k, l]) => `<span class="${SKY.cur === k ? 'now' : ''}"><b>${l}</b>${hm(T[k])}</span>`).join('')}</div>`; }
-export function leftTxt() { const h = Math.floor(SKY.left), m = Math.round((SKY.left - h) * 60); return (h ? h + ' h ' : '') + m + ' min'; }
+function orb(lh) { const sun = ['morning', 'noon', 'afternoon', 'sunset'].includes(SKY.phase); const f = SKY.f, x = 7 + f * 86, base = 96 + lh * .42, y = base - Math.sin(Math.PI * f) * (base - 36); return `<div class="orb ${sun ? 'sun' : 'moon'}" style="left:${x}%;top:${y}px"></div>`; }
 export function juzData() { const J = Array.from({ length: 30 }, () => ({ n: 0, k: 0, sum: 0, c: [0, 0, 0, 0, 0, 0] })); for (const m of META) for (let i = 0; i < m.v; i++) { const j = J[m.j[i] - 1], r = rec(m.n, i + 1), c = catOf(r); j.n++; j.c[c]++; if (c >= 1) { j.k++; j.sum += c === 1 ? .6 : Rv(r); } } return J; }
 export function landscape(h = 170) {
   const J = juzData(), W = 1000, H = 200; let s = 11; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
@@ -228,5 +211,5 @@ export function landscape(h = 170) {
   <div class="hit">${J.map((j, i) => `<button data-act="jopen" data-s="${JUZSTART[i][0]}" data-v="${JUZSTART[i][1]}" aria-label="Juz ${i + 1}: ${Math.round(j.k / j.n * 100)}% memorized"></button>`).join('')}</div></div>`;
 }
 export function skyHead(inner, { land = 0, lh = 150 } = {}) {
-  $('#skyroot').innerHTML = `<header class="sky">${STARS}<div class="wrap" style="position:relative;z-index:1">${prayerBar()}<div class="skyin">${inner}</div></div>${land ? `<div class="horizon" style="--lh:${lh}px">${orb(lh)}${landscape(lh)}</div>` : '<div style="height:26px"></div>'}</header>`;
+  $('#skyroot').innerHTML = `<header class="sky">${STARS}<div class="wrap" style="position:relative;z-index:1"><div class="skyin">${inner}</div></div>${land ? `<div class="horizon" style="--lh:${lh}px">${orb(lh)}${landscape(lh)}</div>` : '<div style="height:26px"></div>'}</header>`;
 }
